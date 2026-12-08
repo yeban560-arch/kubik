@@ -339,7 +339,7 @@ function resize(){
   if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
   const v = camera.fov * Math.PI / 180, hv = 2 * Math.atan(Math.tan(v / 2) * camera.aspect);
-  const R = window.innerWidth < 600 ? 1.9 : 2.2;   /* на телефоне кубик крупнее */
+  const R = window.innerWidth < 600 ? 1.5 : 2.2;   /* на телефоне кубик крупнее */
   camera.position.set(0, 0, R / Math.sin(Math.min(v, hv) / 2));
   camera.updateProjectionMatrix();
 }
