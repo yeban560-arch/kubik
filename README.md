@@ -10,4 +10,4 @@ dev.js  — локальная проверка: `node dev.js` → http://localh
 2. Project Settings → Environment Variables → добавь TOKEN_SECRET = любая длинная случайная строка.
    Без неё в production функции вернут ошибку — так и задумано.
 3. Deploy. Адрес Supabase и публичный ключ уже прописаны в lib/award.js
-   (можно переопределить переменными SUPABASE_URL и SUPABASE_KEY).
+   (можно переопределить переменными SUPABASE_URL и SUPABASE_KEY). 
