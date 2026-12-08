@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>Сломанный кубик 3D — раскрась развёртку</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<style>
+:root{
+  --bg:#eef1f7; --card:#ffffff; --ink:#15203b; --muted:#6b7690;
+  --line:#e2e7f2; --accent:#2b5cff;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color:var(--ink);
+  background:radial-gradient(1100px 520px at 18% -12%, #dde7ff 0%, var(--bg) 55%, var(--bg) 100%);
+  min-height:100vh;-webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1060px;margin:0 auto;padding:22px 16px 44px}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:22px;margin:0 0 3px;letter-spacing:-.2px}
+.sub{margin:0;color:var(--muted);font-size:13px;max-width:54ch;line-height:1.35}
+.hud{display:flex;gap:8px;flex-wrap:wrap}
+.hud-item{background:#fff;border:1px solid var(--line);border-radius:11px;padding:6px 11px;min-width:68px;text-align:center;box-shadow:0 2px 6px rgba(21,32,59,.04)}
+.hud-item .k{display:block;font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:#8b95ab}
+.hud-item b{font-size:15px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:minmax(290px,380px) 1fr;gap:14px;align-items:start}
+@media (max-width:840px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 12px 32px rgba(21,32,59,.07)}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.card-head h2{margin:0;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:#8b95ab}
+.cubes{display:flex;gap:6px}
+.cubes figure{margin:0;flex:1;min-width:0;text-align:center}
+.cube{width:100%;height:auto;display:block;overflow:visible}
+figcaption{font-size:11px;color:var(--muted);margin-top:2px}
+.info{margin:10px 0 0;font-size:12px;color:var(--muted);min-height:34px;background:#f7f9fe;border:1px solid #e8edf8;border-radius:9px;padding:7px 10px;line-height:1.4}
+.opts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.chk{display:inline-flex;gap:5px;align-items:center;cursor:pointer;user-select:none}
+select{font:inherit;font-size:12px;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.netwrap{background:#f7f9fe;border:1px solid #e8edf8;border-radius:12px;padding:10px;transition:transform .2s}
+.netwrap.solved{animation:win .8s ease}
+@keyframes win{0%{transform:scale(1)}35%{transform:scale(1.025)}100%{transform:scale(1)}}
+.net{width:100%;height:auto;display:block;-webkit-tap-highlight-color:transparent}
+.net-cell{cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+.net-cell.locked{cursor:default}
+.net-cell:hover{filter:brightness(.95)}
+.cube-cell:hover{filter:brightness(1.14)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;font-size:13px;padding:8px 13px;border-radius:10px;border:1px solid #d7dded;background:#fff;color:var(--ink);cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s}
+button:hover{border-color:#b9c4e0;transform:translateY(-1px)}
+button:active{transform:translateY(0)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 6px 16px rgba(43,92,255,.28)}
+button.primary:hover{background:#1e4bea}
+.palette{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sw{width:46px;height:36px;border-radius:10px;border:2px solid #cfd7ea;background:var(--c,#fff);display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.sw span{font-size:11px;font-weight:700;color:var(--tc,#15203b)}
+.sw.on{border-color:var(--accent);box-shadow:0 0 0 3px rgba(43,92,255,.22)}
+.sw.eraser{background:#fff;color:#8b95ab;font-size:15px}
+.hintline{margin:8px 0 0;font-size:11.5px;color:#8b95ab}
+.status{margin-top:10px;font-size:13px;line-height:1.45;color:#4b566f;background:#f6f8fd;border:1px solid #e6ebf6;border-radius:10px;padding:10px 12px;min-height:44px}
+.status.ok{color:#0c7a3e;background:#eafaf0;border-color:#c3ecd5}
+.status.bad{color:#a51226;background:#fdecef;border-color:#f7ccd4}
+.net-cell.wrong{stroke:#e02b3c;stroke-width:2.6;animation:pop .4s ease}
+.net-cell.hint{stroke:#12a150;stroke-width:2.6;stroke-dasharray:3.5 2.5}
+.net-cell.spot{stroke:#2b5cff;stroke-width:3}
+@keyframes pop{0%{opacity:.3}100%{opacity:1}}
+
+/* ===================== Адаптив: страница целиком в окне ===================== */
+html,body{height:100%}
+body{
+  height:100vh;height:100dvh;
+  overflow:hidden;overscroll-behavior:none;
+  -webkit-text-size-adjust:100%;
+  user-select:none;-webkit-user-select:none;
+}
+.wrap{
+  max-width:none;margin:0;height:100%;min-height:0;
+  display:flex;flex-direction:column;
+  padding:calc(6px + env(safe-area-inset-top,0px))
+          calc(8px + env(safe-area-inset-right,0px))
+          0
+          calc(8px + env(safe-area-inset-left,0px));
+}
+.top{margin-bottom:6px;align-items:center;gap:8px;flex-wrap:nowrap}
+.brand{min-width:0}
+h1{font-size:clamp(15px,2.2vw,21px);white-space:nowrap}
+.sub{font-size:11px;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.hud{gap:5px;flex-wrap:nowrap;flex:0 0 auto}
+.hud-item{padding:3px 7px;min-width:0;border-radius:9px;box-shadow:none}
+.hud-item .k{font-size:8px;letter-spacing:.06em}
+.hud-item b{font-size:13px}
+
+/* сетка: на телефоне — кубик сверху, развёртка снизу; обе части делят высоту */
+.grid{
+  flex:1;min-height:0;margin:0;display:grid;gap:8px;
+  align-items:stretch;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,0.38fr) minmax(0,0.62fr);
+}
+.card{padding:8px;border-radius:12px;min-height:0;height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 6px 18px rgba(21,32,59,.06)}
+.card-head{margin-bottom:5px;flex-wrap:nowrap;gap:6px}
+.opts{gap:6px;flex-wrap:nowrap;white-space:nowrap;font-size:10.5px}
+.opts select{font-size:10.5px;padding:3px 5px;border-radius:6px}
+.chk{font-size:10.5px;gap:3px}
+.card-head h2{font-size:9.5px;white-space:nowrap}
+
+/* --- кубик --- */
+.cubes{flex:1 1 auto;min-height:0;display:flex;gap:6px;align-items:stretch}
+.cubes figure{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;margin:0}
+.svgbox{flex:1;min-height:0;position:relative}
+.svgbox .cube{position:absolute;inset:0;width:100%;height:100%;display:block}
+figcaption{font-size:9px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info{flex:0 0 auto;margin-top:5px;font-size:11px;padding:5px 8px;min-height:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* --- развёртка: SVG заполняет всё оставшееся место --- */
+.net-card{min-width:0;min-height:0}
+.netwrap{flex:1 1 auto;min-height:0;width:100%;max-width:820px;align-self:center;position:relative;padding:0;border-radius:10px}
+.netwrap .net{position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);touch-action:none}
+.net-cell{touch-action:none}
+
+/* --- палитра одной полосой --- */
+.palette{flex:0 0 auto;gap:5px;flex-wrap:nowrap;margin-top:6px}
+.sw{width:auto;flex:1 1 0;min-width:0;max-width:74px;height:34px;border-radius:8px}
+.sw span{font-size:11px}
+.sw.eraser{font-size:14px}
+
+/* --- кнопки одной полосой --- */
+.row{flex:0 0 auto;gap:5px;flex-wrap:nowrap;margin-top:6px}
+.row button{flex:1 1 0;min-width:0;font-size:11px;padding:8px 5px;border-radius:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;touch-action:manipulation}
+.status{margin-top:0;font-size:11.5px;padding:6px 8px;min-height:0;max-height:none;overflow:visible}
+.hintline{display:none;margin-top:4px;font-size:10.5px}
+
+/* планшет, десктоп и альбомная ориентация: кубик слева, развёртка справа */
+@media (min-width:900px), (orientation:landscape){
+  .grid{
+    grid-template-columns:minmax(0,min(44vw,400px)) minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr);
+    align-items:stretch;
+  }
+  .sub{display:block}
+  .hintline{display:block}
+  .row{flex-wrap:wrap}
+  .row button{flex:1 1 auto;font-size:12px;padding:7px 10px}
+  .cubes{flex:1 1 auto;aspect-ratio:auto;min-height:0}
+  .sw{max-width:64px;height:34px}
+}
+@media (max-height:520px){
+  .sub{display:none}
+  h1{font-size:15px}
+  .status{font-size:11px}
+}
+@media (max-width:380px){ .wide-only{display:none} }
+/* ===== 1. Мобильная высота: убираем обрезку снизу ===== */
+html,body{height:100%;overflow:hidden;margin:0;padding:0 !important}
+
+.wrap{
+  box-sizing:border-box;
+  height:100vh;
+  height:var(--app-h, 100dvh);
+  overflow:hidden;
+}
+
+/* ===== 2. Статус: отдельная нижняя полоса вне карточки ===== */
+header.top{flex:0 0 auto}
+.net-card{overflow:hidden;min-height:0}
+.netwrap{flex:1 1 auto;min-height:0}
+.palette,.row{flex:0 0 auto}
+
+.bar{
+  flex:0 0 auto;
+  padding:6px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+  background:#fff;border-top:1px solid #e6ebf6;
+}
+.bar .status{position:static;margin:0;max-height:none;overflow:visible;box-shadow:none}
+
+/* ===== 3. Низкие экраны (телефон в портрете, альбом) ===== */
+@media (max-height:680px){
+  header.top h1{font-size:16px}
+  header.top .sub,header.top .hintline{display:none}
+  .status{font-size:11px;padding:5px 8px;line-height:1.25}
+  .sw{height:30px}
+  .palette{gap:5px}
+}
+
+@media (max-height:560px){
+  header.top{display:none}
+  .status{font-size:10px;padding:4px 6px}
+  .sw{height:26px}
+}
+
+
+#gl{background:#f7f9fe;border:1px solid #e8edf8;border-radius:10px;overflow:hidden}
+.vbtns{display:flex;gap:4px}
+.vbtns button{padding:3px 9px;font-size:10.5px;border-radius:7px}
+.vbtns button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+[hidden]{display:none!important}
+#grp-btn{font:inherit;font-size:12px;font-weight:700;cursor:pointer;color:var(--ink)}
+.grp{position:fixed;inset:0;z-index:50;background:rgba(21,32,59,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.grp-card{background:#fff;border-radius:16px;padding:14px;width:min(460px,100%);max-height:80%;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.grp-head{display:flex;justify-content:space-between;align-items:center;font-size:17px;margin-bottom:8px}
+.grp-head button,.grp-row button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer}
+.grp-row{display:flex;gap:8px;align-items:center;padding:7px 8px;border-radius:10px;font-size:13px}
+.grp-row.me{background:#eaf0ff}
+.grp-row .n{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grp-row .d{color:#6b7690;font-size:12px;text-align:right}
+.grp-note{font-size:12px;color:#6b7690;margin:8px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <h1>Сломанный кубик</h1>
+      <p class="sub">Раскрась развёртку так, как выглядит кубик. Спереди видны U, R, F, сзади — D, L, B.</p>
+    </div>
+    <div class="hud">
+      <div class="hud-item"><span class="k">время</span><b id="hud-time">0:00</b></div>
+      <div class="hud-item"><span class="k">ошибки</span><b id="hud-err">0</b></div>
+      <div class="hud-item"><span class="k">подсказки</span><b id="hud-hint">0</b></div>
+      <button id="grp-btn" type="button" class="hud-item" hidden>🏆 Группа</button>
+    </div>
+  </header>
+
+  <main class="grid">
+
+    <section class="card cube-card">
+      <div class="card-head"><h2>Кубик 3D</h2><div class="vbtns"><button id="v-front" type="button">Спереди</button><button id="v-back" type="button">Сзади</button></div></div>
+      <div class="cubes"><div class="svgbox" id="gl"></div></div>
+      <p class="info" id="info">Коснись стикера — покажу слот и стикер.</p>
+    </section>
+
+    <section class="card net-card" id="net-card">
+      <div class="card-head">
+        <h2>Развёртка</h2>
+        <div class="opts">
+          <label class="chk"><input type="checkbox" id="chk-follow"> подсветка</label>
+          <label class="chk"><input type="checkbox" id="chk-letters"> буквы</label>
+          <select id="level">
+            <option value="2">легко</option>
+            <option value="1" selected>средне</option>
+            <option value="0">сложно</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="netwrap" id="netwrap"><svg id="svg-net" class="net" preserveAspectRatio="xMidYMid meet"></svg></div>
+
+      <div class="palette" id="palette"></div>
+      <p class="hintline" id="hintline">клавиши 1–6 — цвет, 0 — ластик, Enter — проверить</p>
+
+      <div class="row">
+        <button id="btn-check" class="primary">Проверить</button>
+        <button id="btn-hint">Подсказка</button>
+        <button id="btn-clear">Очистить</button>
+        <button id="btn-reveal">Ответ</button>
+        <button id="btn-new" title="Новое задание">Заново</button>
+      </div>
+
+    </section>
+
+  </main>
+
+  <footer class="bar">
+    <div class="status" id="status">Выбери цвет и раскрась клетки развёртки.</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ============================================================
+   1. Вспомогательное
+   ============================================================ */
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const key = (...fs) => fs.slice().sort().join('');
+
+function el(name, attrs, parent){
+  const n = document.createElementNS(NS, name);
+  if (attrs) for (const k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function toPts(pts){
+  return pts.map(p => p[0].toFixed(2) + ',' + (-p[1]).toFixed(2)).join(' ');
+}
+function bilerp(V00, V10, V11, V01, u, v){
+  return [
+    V00[0] + u * (V10[0] - V00[0]) + v * (V01[0] - V00[0]),
+    V00[1] + u * (V10[1] - V00[1]) + v * (V01[1] - V00[1])
+  ];
+}
+function hexVerts(R, rot){
+  return [90, 30, -30, -90, -150, 150].map(a => {
+    const d = (rot ? a + 180 : a) * Math.PI / 180;
+    return [R * Math.cos(d), R * Math.sin(d)];
+  });
+}
+function fmt(ms){
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+/* ============================================================
+   2. Геометрия кубика (только для отрисовки; цвета и ответ приходят с сервера)
+   ============================================================ */
+const FACE_KEYS = ['U', 'D', 'F', 'B', 'L', 'R'];
+
+const COLORS = {
+  U:'#ffffff',  // белый
+  D:'#ffd500',  // жёлтый
+  F:'#0046ad',  // синий
+  B:'#009b48',  // зелёный
+  L:'#ff5800',  // оранжевый
+  R:'#b71234'   // красный
+};
+const COLOR_NAME = {U:'белый', D:'жёлтый', F:'синий', B:'зелёный', L:'оранжевый', R:'красный'};
+const LETTER_FILL = {U:'#15203b', D:'#15203b', L:'#15203b', F:'#ffffff', B:'#ffffff', R:'#ffffff'};
+const EMPTY_FILL = '#bfc7da';
+
+/* SLOT_NAME: ключ = отсортированные буквы граней */
+const SLOT_NAME = {};
+['FLU','FUR','FRD','FDL','BUL','BRU','BDR','BLD',
+ 'FU','FR','FD','FL','BU','BR','BD','BL','UR','UL','DR','DL']
+  .forEach(n => { SLOT_NAME[key(...n.split(''))] = n; });
+
+/* Канонический обход угла (единый для всех углов) */
+const CORNER_CYCLE = {
+  FLU: ['F','L','U'],
+  FRU: ['F','U','R'],
+  DFR: ['F','R','D'],
+  DFL: ['F','D','L'],
+  BLU: ['B','U','L'],
+  BRU: ['B','R','U'],
+  BDR: ['B','D','R'],
+  BDL: ['B','L','D']
+};
+
+/* Библиотека элементов: каждый записан в каноническом порядке своего слота */
+const EDGE_DEFS = [
+  ['F','U'], ['F','R'], ['F','D'], ['F','L'],
+  ['B','U'], ['B','R'], ['B','D'], ['B','L'],
+  ['U','L'], ['U','R'], ['D','L'], ['D','R']
+];
+const CORNER_DEFS = [
+  ['F','L','U'], ['F','U','R'], ['F','R','D'], ['F','D','L'],
+  ['B','U','L'], ['B','R','U'], ['B','D','R'], ['B','L','D']
+];
+const EDGE_SLOTS   = EDGE_DEFS.map(d => key(...d));
+const CORNER_SLOTS = CORNER_DEFS.map(d => key(...d));
+
+/* ---------- 3D-геометрия ---------- */
+function facesAtPoint(p){
+  const out = [];
+  const lo = ['L','D','F'], hi = ['R','U','B'];
+  for (let k = 0; k < 3; k++){
+    if (p[k] === 0) out.push(lo[k]);
+    else if (p[k] === 2) out.push(hi[k]);
+  }
+  return out.sort().join('');
+}
+
+/* Ячейка (i,j) на грани. Для передних (U,R,F) и задних (D,B,L) — разные формулы,
+   потому что на виде сзади у каждого ромба другой порядок 2D-углов. */
+function cube3d(face, i, j){
+  switch (face){
+    case 'F': return [2 - i, j, 0];
+    case 'R': return [2, 2 - i, 2 - j];
+    case 'U': return [i, 2, 2 - j];
+    case 'D': return [2 - j, 0, i];
+    case 'B': return [2 - j, i, 2];
+    case 'L': return [0, 2 - j, 2 - i];
+  }
+  throw new Error('face ' + face);
+}
+
+/* Ячейка (col,row) на грани в развёртке */
+function net3d(face, col, row, topCol, botCol){
+  switch (face){
+    case 'L': return [0, 2 - row, 2 - col];
+    case 'F': return [col, 2 - row, 0];
+    case 'R': return [2, 2 - row, col];
+    case 'B': return [2 - col, 2 - row, 2];
+    case 'U': return [
+      [2 - row, 2, 2 - col],   // U над L
+      [col, 2, 2 - row],       // U над F
+      [row, 2, col],           // U над R
+      [2 - col, 2, row]        // U над B
+    ][topCol];
+    case 'D': return [
+      [row, 0, 2 - col],       // D под L
+      [col, 0, row],           // D под F
+      [2 - row, 0, col],       // D под R
+      [2 - col, 0, 2 - row]    // D под B
+    ][botCol];
+  }
+  throw new Error('face ' + face);
+}
+
+function slotCycle(slot){
+  return slot.length === 2 ? SLOT_NAME[slot].split('') : CORNER_CYCLE[slot];
+}
+function stickerLabel(slot, face){
+  if (slot.length === 1) return face;
+  const cyc = slotCycle(slot);
+  const k = cyc.indexOf(face);
+  return cyc.slice(k).concat(cyc.slice(0, k)).join('');
+}
+
+/* ---------- перемешивание ---------- */
+
+/* собранный кубик: каждый элемент на своём месте, без поворотов */
+
+/* ---------- раскладки развёртки ---------- */
+const VALID_PAIRS = [
+  [1,1], [0,0], [2,2], [3,3],
+  [0,1], [1,0], [2,3], [3,2],
+  [0,3], [3,0]
+];
+
+/* ============================================================
+   3. Состояние игры
+   ============================================================ */
+const state = {
+  token: null,
+  cube: {},
+  busy: false,
+  topCol: 1, botCol: 1,
+  cells: [],
+  paint: {},
+  locked: new Set(),
+  errors: 0,
+  hints: 0,
+  brush: 'F',
+  finished: false,
+  startAt: 0
+};
+
+function netCells(){
+  const out = [];
+  ['L','F','R','B'].forEach((f, i) => out.push({face: f, col: i, row: 1}));
+  out.push({face: 'U', col: state.topCol, row: 0});
+  out.push({face: 'D', col: state.botCol, row: 2});
+  return out;
+}
+
+
+/* соответствие «ячейка кубика -> ячейка развёртки» (по 3D-точке) */
+function cubeToNet(face, i, j){
+  const target = cube3d(face, i, j).join(',');
+  for (let jj = 0; jj < 3; jj++){
+    for (let ii = 0; ii < 3; ii++){
+      if (net3d(face, ii, jj, state.topCol, state.botCol).join(',') === target) return [ii, jj];
+    }
+  }
+  return null;
+}
+
+/* ============================================================
+   4. Отрисовка кубика
+   ============================================================ */
+const CUBE_R = 60;
+const netEls = new Map();
+let spotEl = null;
+
+let gl = null;
+
+function init3D(){
+  const box = $('gl');
+  if (typeof THREE === 'undefined'){ box.textContent = '3D не загрузился — проверь интернет.'; return; }
+  const renderer = new THREE.WebGLRenderer({antialias: true, alpha: true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const cv = renderer.domElement;
+  cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab';
+  box.appendChild(cv);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.82));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.45);
+  sun.position.set(3, 5, 7);
+  scene.add(sun);
+  const group = new THREE.Group();
+  scene.add(group);
+
+  /* закруглённая наклейка */
+  const s = 0.43, r = 0.1, sh = new THREE.Shape();
+  sh.moveTo(-s + r, -s); sh.lineTo(s - r, -s); sh.quadraticCurveTo(s, -s, s, -s + r);
+  sh.lineTo(s, s - r); sh.quadraticCurveTo(s, s, s - r, s);
+  sh.lineTo(-s + r, s); sh.quadraticCurveTo(-s, s, -s, s - r);
+  sh.lineTo(-s, -s + r); sh.quadraticCurveTo(-s, -s, -s + r, -s);
+  const stGeo = new THREE.ShapeGeometry(sh);
+
+  const NORM = {U:[0,1,0], D:[0,-1,0], F:[0,0,1], B:[0,0,-1], L:[-1,0,0], R:[1,0,0]};
+  const all = [], stickers = [], bodies = [], labs = [];
+
+  /* 26 чёрных кубиков-основ */
+  const bodyGeo = new THREE.BoxGeometry(0.97, 0.97, 0.97);
+  const bodyMat = new THREE.MeshLambertMaterial({color: 0x10151f});
+  for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) for (let z = 0; z < 3; z++){
+    if (x === 1 && y === 1 && z === 1) continue;
+    const m = new THREE.Mesh(bodyGeo, bodyMat);
+    m.position.set(x - 1, y - 1, 1 - z);
+    m.userData.halves = [y === 2 || z === 0 || x === 2, y === 0 || z === 2 || x === 0];
+    group.add(m); all.push(m); bodies.push(m);
+  }
+
+  /* 54 наклейки: позиция берётся из той же cube3d(), что и в логике игры */
+  for (const face of FACE_KEYS) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++){
+    const p = cube3d(face, i, j), n = NORM[face];
+    const pos = new THREE.Vector3(p[0] - 1, p[1] - 1, 1 - p[2]);
+    const slot = facesAtPoint(p);
+    const m = new THREE.Mesh(stGeo, new THREE.MeshLambertMaterial({color: 0xffffff}));
+    m.position.copy(pos).addScaledVector(new THREE.Vector3(n[0], n[1], n[2]), 0.488);
+    m.lookAt(pos.clone().addScaledVector(new THREE.Vector3(n[0], n[1], n[2]), 2));
+    m.userData = {face: face, i: i, j: j, slot: slot};
+    group.add(m); all.push(m); stickers.push(m);
+
+    if (slot.length === 1){            /* буква в центре грани */
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d');
+      g.fillStyle = LETTER_FILL[face];
+      g.font = 'bold 44px sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(face, 32, 35);
+      const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.6),
+        new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true}));
+      lab.position.copy(m.position).addScaledVector(new THREE.Vector3(n[0], n[1], n[2]), 0.004);
+      lab.quaternion.copy(m.quaternion);
+      lab.userData.lab = face; labs.push(lab);
+      group.add(lab);
+    }
+  }
+
+  /* ---- твоя развёртка складывается в кубик ---- */
+  const netG = new THREE.Group(); netG.visible = false; scene.add(netG);
+  const netMeshes = {};
+  function buildNet(){
+    while (netG.children.length) netG.remove(netG.children[0]);
+    netPivots = [];
+    const nodes = {}, pos = {};
+    state.cells.forEach(c => { pos[c.face] = c; });
+    FACE_KEYS.forEach(face => {
+      const node = new THREE.Group(); nodes[face] = node;
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(2.97, 2.97), new THREE.MeshLambertMaterial({color: 0x10151f, side: THREE.DoubleSide}));
+      back.position.z = -0.01; node.add(back);
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++){
+        const m = new THREE.Mesh(stGeo, new THREE.MeshLambertMaterial({color: 0xffffff}));
+        m.position.set(i - 1, 1 - j, 0); node.add(m);
+        netMeshes[face + ':' + i + ':' + j] = m;
+      }
+    });
+    const link = (p, c) => {
+      const dx = (pos[c].col - pos[p].col) * 3, dy = -(pos[c].row - pos[p].row) * 3;
+      const pv = new THREE.Group(); pv.position.set(dx / 2, dy / 2, 0);
+      nodes[c].position.set(dx / 2, dy / 2, 0);
+      pv.add(nodes[c]); nodes[p].add(pv);
+      netPivots.push(dx ? {g: pv, ax: 'y', s: dx > 0 ? 1 : -1} : {g: pv, ax: 'x', s: dy > 0 ? -1 : 1});
+    };
+    const row = ['L', 'F', 'R', 'B'];
+    link('F', 'L'); link('F', 'R'); link('R', 'B');
+    link(row[state.topCol], 'U'); link(row[state.botCol], 'D');
+    netRoot = nodes.F; netG.add(netRoot);
+  }
+  function netCell(face, i, j){
+    const m = netMeshes[face + ':' + i + ':' + j];
+    if (!m || !state.paint[face]) return;
+    const ck = state.paint[face][j][i];
+    m.material.color.set(ck ? COLORS[ck] : EMPTY_FILL);
+    dirty = true;
+  }
+  function refreshNet(){
+    for (const k in netMeshes){ const a = k.split(':'); netCell(a[0], +a[1], +a[2]); }
+  }
+  const sm = f => f * f * (3 - 2 * f);
+  function applyFold(){
+    if (!netRoot) return;
+    const t = sm(fold), a = Math.PI / 2 * t;
+    netPivots.forEach(p => { p.g.rotation.set(0, 0, 0); p.g.rotation[p.ax] = p.s * a; });
+    netRoot.position.set(-1.5 * (1 - t), 0, 1.5 * t);
+    netG.quaternion.identity().slerp(group.quaternion, t);
+    group.visible = fold === 0; netG.visible = fold > 0;
+  }
+
+  const Q = {
+    front: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.62, -Math.PI / 4, 0)),
+    back:  new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.62, 3 * Math.PI / 4, 0))
+  };
+  group.quaternion.copy(Q.front);
+
+  let dirty = true, anim = null, drag = null, hot = null, baseDist = 8, fold = 0, foldTo = 0, netRoot = null, netPivots = [];
+  const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), dq = new THREE.Quaternion();
+
+  function pick(e){
+    if (fold > 0) return null;
+    const rc = cv.getBoundingClientRect();
+    mouse.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+    ray.setFromCamera(mouse, camera);
+    const hit = ray.intersectObjects(all, false).filter(o => o.object.visible)[0];
+    return hit && hit.object.userData.face ? hit.object : null;
+  }
+  function show(m){
+    if (hot && hot !== m) hot.material.emissive.setHex(0);
+    hot = m;
+    if (m){
+      m.material.emissive.setHex(0x555555);
+      const u = m.userData;
+      $('info').textContent = 'слот ' + (SLOT_NAME[u.slot] || u.slot) +
+        ' · грань ' + u.face + ' · стикер ' + stickerLabel(u.slot, u.face);
+      spotNet(u.face, u.i, u.j);
+    } else {
+      $('info').textContent = INFO_DEFAULT;
+      clearSpot();
+    }
+    dirty = true;
+  }
+
+  /* половинки: спереди видны U, R, F, сзади — D, L, B */
+  const HALFS = [['U','F','R'], ['D','B','L']];
+  const off = {x: 0, y: 0}, tq = new THREE.Quaternion();
+  let half = 0;
+  const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+  function applyView(){
+    tq.setFromEuler(new THREE.Euler(off.y, off.x, 0));
+    group.quaternion.copy(half ? Q.back : Q.front).multiply(tq);
+    dirty = true;
+  }
+  function setHalf(h){
+    half = h; off.x = off.y = 0;
+    bodies.forEach(m => { m.visible = m.userData.halves[h]; });
+    stickers.forEach(m => { m.visible = HALFS[h].indexOf(m.userData.face) >= 0; });
+    labs.forEach(m => { m.visible = HALFS[h].indexOf(m.userData.lab) >= 0; });
+    show(null);
+    $('v-front').classList.toggle('on', h === 0);
+    $('v-back').classList.toggle('on', h === 1);
+    anim = h ? Q.back : Q.front; dirty = true;
+  }
+  /* чуть наклонить можно, но кубик сам возвращается */
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId);
+    drag = {sx: e.clientX, sy: e.clientY, moved: false};
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag){ if (e.pointerType === 'mouse') show(pick(e)); return; }
+    if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) drag.moved = true;
+    if (drag.moved && !anim){
+      off.x = clamp((e.clientX - drag.sx) * 0.006, 0.45);
+      off.y = clamp((e.clientY - drag.sy) * 0.006, 0.45);
+      applyView();
+    }
+  });
+  const end = e => {
+    if (drag && !drag.moved && e.type === 'pointerup') show(pick(e));
+    drag = null;
+  };
+  cv.addEventListener('pointerup', end);
+  cv.addEventListener('pointercancel', end);
+  cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !drag) show(null); });
+  $('v-front').addEventListener('click', () => setHalf(0));
+  $('v-back').addEventListener('click', () => setHalf(1));
+
+  function setCam(){
+    camera.position.set(0, 0, baseDist * (1 + 2.1 * (1 - sm(fold))));
+    dirty = true;
+  }
+  function resize(){
+    const w = box.clientWidth, h = box.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    const v = camera.fov * Math.PI / 180;
+    const hv = 2 * Math.atan(Math.tan(v / 2) * camera.aspect);
+    baseDist = 2.0 / Math.sin(Math.min(v, hv) / 2);
+    camera.updateProjectionMatrix();
+    setCam();
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(box);
+  window.addEventListener('resize', resize);
+  resize();
+
+  setHalf(0);
+  (function loop(){
+    if (!drag && !anim && (off.x || off.y)){
+      off.x *= 0.82; off.y *= 0.82;
+      if (Math.abs(off.x) + Math.abs(off.y) < 0.004) off.x = off.y = 0;
+      applyView();
+    }
+    if (anim){
+      group.quaternion.slerp(anim, 0.18);
+      if (group.quaternion.angleTo(anim) < 0.002){ group.quaternion.copy(anim); anim = null; }
+      dirty = true;
+    }
+    if (fold !== foldTo){
+      fold += (foldTo - fold) * 0.1;
+      if (Math.abs(foldTo - fold) < 0.003) fold = foldTo;
+      setCam();
+    }
+    if (dirty){ applyFold(); renderer.render(scene, camera); dirty = false; }
+    requestAnimationFrame(loop);
+  })();
+
+  gl = {recolor: function(){
+    stickers.forEach(m => {
+      const u = m.userData;
+      m.material.color.set(COLORS[state.cube[u.slot + '|' + u.face]] || EMPTY_FILL);
+    });
+    dirty = true;
+  }, reset: function(){
+    fold = foldTo = 0;
+    buildNet(); refreshNet(); setCam();
+  }, netCell: netCell, refreshNet: refreshNet};
+}
+
+function renderCubes(){ if (gl){ gl.reset(); gl.recolor(); } }
+
+/* ============================================================
+   5. Отрисовка развёртки
+   ============================================================ */
+const NET_S = 54;
+const NET_PAD = 4;
+
+function renderNet(){
+  const svg = $('svg-net');
+  const W = 4 * NET_S + 2 * NET_PAD;
+  const H = 3 * NET_S + 2 * NET_PAD;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.innerHTML = '';
+  netEls.clear();
+  spotEl = null;
+
+  const showLetters = $('chk-letters').checked;
+
+  for (const cell of state.cells){
+    const face = cell.face, col = cell.col, row = cell.row;
+    const x = NET_PAD + col * NET_S;
+    const y = NET_PAD + row * NET_S;
+    const cw = NET_S / 3;
+
+    el('rect', {x: x, y: y, width: NET_S, height: NET_S, fill: '#ffffff'}, svg);
+
+    const locked = state.locked.has(face);
+    for (let j = 0; j < 3; j++){
+      for (let i = 0; i < 3; i++){
+        const ck = state.paint[face][j][i];
+        const r = el('rect', {
+          x: x + i * cw,
+          y: y + j * cw,
+          width: cw,
+          height: cw,
+          fill: ck ? COLORS[ck] : EMPTY_FILL,
+          stroke: '#1b2338',
+          'stroke-width': 0.8,
+          class: 'net-cell' + (locked ? ' locked' : ''),
+          'data-face': face,
+          'data-i': i,
+          'data-j': j
+        }, svg);
+        netEls.set(face + ':' + i + ':' + j, r);
+      }
+    }
+
+    /* рамка грани — втрое толще линий между элементами */
+    el('rect', {
+      x: x, y: y, width: NET_S, height: NET_S,
+      fill: 'none', stroke: '#111722', 'stroke-width': 2.4,
+      'pointer-events': 'none'
+    }, svg);
+
+    if (showLetters){
+      const t = el('text', {
+        x: x + 4, y: y + 12,
+        'font-size': 10, 'font-weight': 700, fill: '#9aa4bb',
+        'pointer-events': 'none'
+      }, svg);
+      t.textContent = face;
+    }
+  }
+  if (gl) gl.refreshNet();
+}
+
+function updateCell(face, i, j){
+  const r = netEls.get(face + ':' + i + ':' + j);
+  if (!r) return;
+  const ck = state.paint[face][j][i];
+  r.setAttribute('fill', ck ? COLORS[ck] : EMPTY_FILL);
+  r.classList.remove('wrong', 'hint');
+  if (gl) gl.netCell(face, i, j);
+}
+
+/* ============================================================
+   6. Палитра
+   ============================================================ */
+function buildPalette(){
+  const box = $('palette');
+  box.innerHTML = '';
+  FACE_KEYS.forEach((f, idx) => {
+    const b = document.createElement('button');
+    b.className = 'sw';
+    b.type = 'button';
+    b.setAttribute('data-color', f);
+    b.style.setProperty('--c', COLORS[f]);
+    b.style.setProperty('--tc', LETTER_FILL[f]);
+    b.title = COLOR_NAME[f] + ' (' + (idx + 1) + ')';
+    b.innerHTML = '<span>' + f + '</span>';
+    b.addEventListener('click', () => setBrush(f));
+    box.appendChild(b);
+  });
+  const er = document.createElement('button');
+  er.className = 'sw eraser';
+  er.type = 'button';
+  er.textContent = '⌫';
+  er.title = 'Ластик (0)';
+  er.addEventListener('click', () => setBrush(null));
+  box.appendChild(er);
+}
+
+function setBrush(c){
+  state.brush = c;
+  document.querySelectorAll('#palette .sw').forEach(b => {
+    const col = b.getAttribute('data-color');
+    b.classList.toggle('on', c === null ? b.classList.contains('eraser') : col === c);
+  });
+}
+
+/* ============================================================
+   7. Действия
+   ============================================================ */
+function setStatus(text, kind){
+  const s = $('status');
+  s.textContent = text;
+  s.className = 'status' + (kind ? ' ' + kind : '');
+}
+
+function applyClick(target){
+  if (state.finished) return;
+  const face = target.getAttribute('data-face');
+  const i = Number(target.getAttribute('data-i'));
+  const j = Number(target.getAttribute('data-j'));
+  if (state.locked.has(face)){
+    setStatus('Эта грань дана как образец — её менять не нужно.', 'bad');
+    return;
+  }
+  if (state.paint[face][j][i] === state.brush) return;
+  state.paint[face][j][i] = state.brush;
+  updateCell(face, i, j);
+}
+
+function editableLeft(){
+  let n = 0;
+  for (const cell of state.cells){
+    if (state.locked.has(cell.face)) continue;
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++){
+      if (!state.paint[cell.face][j][i]) n++;
+    }
+  }
+  return n;
+}
+
+
+
+
+
+function clearAll(){
+  if (state.finished) return;
+  for (const cell of state.cells){
+    const face = cell.face;
+    if (state.locked.has(face)) continue;
+    state.paint[face] = [[null,null,null],[null,null,null],[null,null,null]];
+  }
+  renderNet();
+  setStatus('Развёртка очищена. Осталось раскрасить клеток: ' + editableLeft() + '.');
+}
+
+
+
+
+/* ============================================================
+   Связь с сервером: вся логика (задание, проверка, подсказки, монеты) — там
+   ============================================================ */
+const API = '/api/plain';
+async function getJwt(){
+  try { return (window.parent !== window && window.parent.__kubikJwt) ? await window.parent.__kubikJwt() : null; }
+  catch (e) { return null; }
+}
+async function api(action, extra){
+  const jwt = await getJwt();
+  const headers = {'Content-Type': 'application/json'};
+  if (jwt) headers.Authorization = 'Bearer ' + jwt;
+  let r, d = null;
+  try {
+    r = await fetch(API, {method: 'POST', headers, body: JSON.stringify(Object.assign({action, token: state.token}, extra))});
+    d = await r.json();
+  } catch (e) { throw new Error('Нет связи с сервером. Проверь интернет.'); }
+  if (!r.ok || !d || d.error) throw new Error((d && d.error) || 'Ошибка сервера');
+  if (d.token) state.token = d.token;
+  return d;
+}
+const paintPayload = () => { const p = {}; FACE_KEYS.forEach(f => { p[f] = state.paint[f]; }); return p; };
+
+function win(d){
+  state.finished = true;
+  stopTimer();
+  state.errors = d.errors; state.hints = d.hints;
+  $('hud-err').textContent = state.errors; $('hud-hint').textContent = state.hints;
+  $('hud-time').textContent = fmt(d.ms);
+  $('netwrap').classList.add('solved');
+  try { if (window.parent !== window) window.parent.postMessage({kubikCoins: d.coins || 0, game: 'plain'}, location.origin); } catch (e) {}
+  setStatus('Готово! Время ' + fmt(d.ms) + ', ошибок ' + state.errors + ', подсказок ' + state.hints + '.', 'ok');
+}
+
+async function check(){
+  if (state.finished || state.busy) return;
+  state.busy = true;
+  try {
+    const d = await api('check', {paint: paintPayload()});
+    netEls.forEach(r => r.classList.remove('wrong'));
+    if (d.won){ win(d); return; }
+    d.wrong.forEach(c => {
+      const r = netEls.get(c[0] + ':' + c[1] + ':' + c[2]);
+      if (r){ void r.getBBox(); r.classList.add('wrong'); }
+    });
+    state.errors = d.errors;
+    $('hud-err').textContent = state.errors;
+    if (!d.wrong.length) setStatus('Пока верно. Осталось раскрасить клеток: ' + d.empty + '.');
+    else setStatus('Неверно раскрашено клеток: ' + d.wrong.length +
+                   (d.empty ? ', ещё не раскрашено: ' + d.empty : '') + '.', 'bad');
+  } catch (e) { setStatus(e.message, 'bad'); }
+  finally { state.busy = false; }
+}
+
+async function hint(){
+  if (state.finished || state.busy) return;
+  state.busy = true;
+  try {
+    const d = await api('hint', {paint: paintPayload()});
+    if (d.none){ setStatus('Всё уже раскрашено верно — нажми «Проверить».'); return; }
+    const f = d.cell[0], i = d.cell[1], j = d.cell[2];
+    state.paint[f][j][i] = d.color;
+    updateCell(f, i, j);
+    const r = netEls.get(f + ':' + i + ':' + j);
+    if (r) r.classList.add('hint');
+    state.hints = d.hints;
+    $('hud-hint').textContent = state.hints;
+    setStatus('Подсказка: грань ' + f + ', клетка (' + (i + 1) + ':' + (j + 1) + ') — ' + COLOR_NAME[d.color] + '.');
+    if (d.won) win(d);
+  } catch (e) { setStatus(e.message, 'bad'); }
+  finally { state.busy = false; }
+}
+
+async function reveal(){
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    const d = await api('reveal');
+    for (const f of Object.keys(d.answer)) state.paint[f] = d.answer[f].map(r => r.slice());
+    renderNet();
+    state.finished = true;
+    stopTimer();
+    setStatus('Показан правильный ответ. Нажми «Новое задание», чтобы попробовать ещё раз.');
+  } catch (e) { setStatus(e.message, 'bad'); }
+  finally { state.busy = false; }
+}
+
+let redoTask = false;
+async function newTask(){
+  if (state.busy){ redoTask = true; return; }
+  state.busy = true;
+  setStatus('Загружаю задание…');
+  try {
+    const level = $('level').value;
+    const d = await api('new', {level, token: undefined});
+    state.topCol = d.topCol; state.botCol = d.botCol; state.cube = d.cube;
+    state.cells = netCells();
+    state.locked = new Set(d.locked);
+    state.paint = {};
+    for (const f of FACE_KEYS){
+      state.paint[f] = state.locked.has(f) ? d.lockedPaint[f].map(r => r.slice()) : [[null,null,null],[null,null,null],[null,null,null]];
+    }
+    state.errors = 0; state.hints = 0; state.finished = false; state.startAt = Date.now();
+
+    $('info').textContent = INFO_DEFAULT;
+    $('hud-err').textContent = '0';
+    $('hud-hint').textContent = '0';
+    $('hud-time').textContent = '0:00';
+    $('netwrap').classList.remove('solved');
+
+    renderCubes();
+    renderNet();
+
+    const prefill = Number(level);
+    setStatus(level === '2'
+      ? 'Кубик собран правильно: у каждой стороны свой цвет. Осталось клеток: ' + editableLeft() + '.'
+      : prefill
+      ? 'Раскрашено граней-образцов: ' + prefill + '. Осталось клеток: ' + editableLeft() + '.'
+      : 'Граней-образцов нет: раскрась все 54 клетки по виду кубика.');
+    startTimer();
+  } catch (e) { setStatus(e.message, 'bad'); }
+  finally { state.busy = false; if (redoTask){ redoTask = false; newTask(); } }
+}
+
+/* ============================================================
+   8. Таймер
+   ============================================================ */
+let timerId = null;
+function startTimer(){
+  stopTimer();
+  timerId = setInterval(() => {
+    if (!state.finished) $('hud-time').textContent = fmt(Date.now() - state.startAt);
+  }, 300);
+}
+function stopTimer(){
+  if (timerId){ clearInterval(timerId); timerId = null; }
+}
+
+/* ============================================================
+   9. События
+   ============================================================ */
+let painting = false;
+let lastCell = null;
+const INFO_DEFAULT = 'Коснись стикера — покажу слот и стикер. Другая сторона — кнопка «Сзади».';
+
+function bindEvents(){
+  const netSvg = $('svg-net');
+
+  /* На тач-экране палец «залипает» на первой клетке (implicit pointer capture),
+     поэтому клетку под пальцем ищем через elementFromPoint. */
+  const cellFromEvent = e => {
+    if (document.elementFromPoint){
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const t = under && under.closest ? under.closest('.net-cell') : null;
+      if (t) return t;
+    }
+    return e.target && e.target.closest ? e.target.closest('.net-cell') : null;
+  };
+
+  netSvg.addEventListener('pointerdown', e => {
+    const t = cellFromEvent(e);
+    if (!t) return;
+    painting = true;
+    lastCell = t;
+    applyClick(t);
+    e.preventDefault();
+  });
+  netSvg.addEventListener('pointermove', e => {
+    if (!painting) return;
+    const t = cellFromEvent(e);
+    if (t && t !== lastCell){ lastCell = t; applyClick(t); }
+    e.preventDefault();
+  });
+  window.addEventListener('pointerup', () => { painting = false; lastCell = null; });
+  window.addEventListener('pointercancel', () => { painting = false; lastCell = null; });
+
+  init3D();
+
+  $('btn-check').addEventListener('click', check);
+  $('btn-hint').addEventListener('click', hint);
+  $('btn-clear').addEventListener('click', clearAll);
+  $('btn-reveal').addEventListener('click', reveal);
+  $('btn-new').addEventListener('click', newTask);
+  $('level').addEventListener('change', newTask);
+  $('chk-letters').addEventListener('change', renderNet);
+
+  if (typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: none)').matches){
+    const hl = $('hintline');
+    if (hl) hl.textContent = 'коснись цвета, затем клеток — можно вести пальцем';
+    const inf = $('info');
+    if (inf) inf.textContent = INFO_DEFAULT;
+  }
+
+  window.addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'SELECT') return;
+    if (e.key >= '1' && e.key <= '6'){ setBrush(FACE_KEYS[Number(e.key) - 1]); return; }
+    if (e.key === '0' || e.key === 'Escape'){ setBrush(null); return; }
+    if (e.key === 'Enter'){ check(); }
+  });
+}
+
+function clearSpot(){
+  if (spotEl){ spotEl.classList.remove('spot'); spotEl = null; }
+}
+function spotNet(face, i, j){
+  clearSpot();
+  if (!$('chk-follow').checked) return;
+  const pos = cubeToNet(face, i, j);
+  if (!pos) return;
+  const r = netEls.get(face + ':' + pos[0] + ':' + pos[1]);
+  if (r){ r.classList.add('spot'); spotEl = r; }
+}
+
+/* ============================================================
+   10. Самопроверка геометрии (в консоль)
+   ============================================================ */
+function selfTest(){
+  const bad = [];
+
+  /* 1. каждый слот на кубе встречается нужное число раз */
+  const cnt = {};
+  for (const face of FACE_KEYS){
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++){
+      const s = facesAtPoint(cube3d(face, i, j));
+      if (s.length > 1) cnt[s] = (cnt[s] || 0) + 1;
+    }
+  }
+  for (const s of EDGE_SLOTS)   if (cnt[s] !== 2) bad.push('ребро ' + SLOT_NAME[s] + ': ' + (cnt[s] || 0));
+  for (const s of CORNER_SLOTS) if (cnt[s] !== 3) bad.push('угол ' + SLOT_NAME[s] + ': ' + (cnt[s] || 0));
+
+  /* 2. на развёртке у каждой грани тот же набор слотов */
+  for (const pair of VALID_PAIRS){
+    for (const face of FACE_KEYS){
+      const a = [], b = [];
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++){
+        a.push(facesAtPoint(cube3d(face, i, j)));
+        b.push(facesAtPoint(net3d(face, i, j, pair[0], pair[1])));
+      }
+      if (a.slice().sort().join('|') !== b.slice().sort().join('|')){
+        bad.push('набор слотов: ' + face + ' top=' + pair[0] + ' bot=' + pair[1]);
+      }
+    }
+  }
+
+  /* 3. циклический порядок углов — проверка на зеркало */
+  const cycleOf = (getter, face) =>
+    [[0,0],[2,0],[2,2],[0,2]].map(c => SLOT_NAME[facesAtPoint(getter(face, c[0], c[1]))] || '-');
+  const cyclicSame = (a, b) => {
+    const n = a.length;
+    for (let k = 0; k < n; k++){
+      let ok = true;
+      for (let t = 0; t < n; t++) if (a[(k + t) % n] !== b[t]) { ok = false; break; }
+      if (ok) return true;
+    }
+    return false;
+  };
+  for (const pair of VALID_PAIRS){
+    for (const face of FACE_KEYS){
+      const a = cycleOf(cube3d, face);
+      const b = cycleOf((f, i, j) => net3d(f, i, j, pair[0], pair[1]), face);
+      if (!cyclicSame(a, b)) bad.push('зеркало: ' + face + ' top=' + pair[0] + ' bot=' + pair[1]);
+    }
+  }
+
+  if (bad.length){
+    console.warn('[кубик] самопроверка геометрии: ОШИБКИ');
+    bad.forEach(m => console.warn('  ' + m));
+  } else {
+    console.log('[кубик] самопроверка геометрии: OK (54 ячейки, 6 граней, 10 раскладок развёртки)');
+  }
+  return bad.length === 0;
+}
+
+/* ============================================================
+   10. Мобильная высота: всегда видна и строка статуса
+   ============================================================ */
+function fitViewport(){
+  const vv = window.visualViewport;
+  /* visualViewport.height — то, что реально видно под адресной строкой */
+  if (!vv){ document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); return; }
+  /* vv.height — видимая область без адресной строки и панелей */
+  document.documentElement.style.setProperty('--app-h', Math.round(vv.height) + 'px');
+}
+
+function bindViewport(){
+  fitViewport();
+  if (window.visualViewport){
+    window.visualViewport.addEventListener('resize', fitViewport);
+    window.visualViewport.addEventListener('scroll', fitViewport);
+  }
+  window.addEventListener('resize', fitViewport);
+  window.addEventListener('orientationchange', () => setTimeout(fitViewport, 250));
+  /* адресная строка уезжает/возвращается при скролле — ловим тоже */
+  window.addEventListener('pageshow', fitViewport);
+  requestAnimationFrame(fitViewport);
+  setTimeout(fitViewport, 300);
+}
+
+/* ============================================================
+   11. Старт
+   ============================================================ */
+bindViewport();
+buildPalette();
+setBrush('F');
+bindEvents();
+selfTest();
+newTask();
+
+})();
+</script>
+
+</body>
+</html>

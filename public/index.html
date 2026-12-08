@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Кубик</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%A7%8A%3C/text%3E%3C/svg%3E">
+<style>
+:root{--ink:#15203b;--muted:#6b7690;--line:#d7dded;--accent:#2b5cff}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#eef1f7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink)}
+.app{height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;background:#fff;border-bottom:1px solid #e3e8f4}
+.tabs{display:flex;gap:4px}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:10px;cursor:pointer;padding:6px 11px;font-size:13px}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.right{display:flex;gap:6px;align-items:center}
+#coin{font-weight:700;color:#b07a00;font-size:14px;white-space:nowrap}
+iframe{flex:1 1 auto;min-height:0;width:100%;border:0;display:block}
+[hidden]{display:none!important}
+.grp{position:fixed;inset:0;z-index:50;background:rgba(21,32,59,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.grp.solid{background:#eef1f7}
+.card{background:#fff;border-radius:16px;padding:14px;width:min(480px,100%);max-height:85%;overflow:auto;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.head{display:flex;justify-content:space-between;align-items:center;font-size:17px;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;padding:7px 8px;border-radius:10px;font-size:13px;flex-wrap:wrap}
+.row.me{background:#eaf0ff}
+.row .m{width:26px;text-align:center;flex:none}
+.row .n{font-weight:700;flex:1;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .c{font-weight:700;white-space:nowrap}
+.row .d{color:var(--muted);font-size:11.5px;flex-basis:100%;padding-left:32px}
+.row button{padding:3px 8px;font-size:12px}
+.tag{font-size:10.5px;background:#fff3cd;border-radius:6px;padding:1px 5px;margin-left:4px;font-weight:600}
+.note{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.4}
+.form{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.form input{font:inherit;font-size:15px;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.form .b{display:flex;gap:8px}.form .b button{flex:1;padding:10px}
+.toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;background:#15203b;color:#fff;padding:9px 16px;border-radius:12px;font-size:14px;font-weight:700}
+</style></head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="tabs"><button data-g="plain" class="on">🧊 Обычный</button><button data-g="map">🧭 Orient</button></div>
+    <div class="right"><span id="coin">🪙 0</span><button id="grp-btn" type="button" title="Таблица лидеров">🏆 Лидеры</button></div>
+  </div>
+  <iframe id="f-plain" title="Обычный" src="/plain.html"></iframe>
+  <iframe id="f-map" title="Orient" src="/map.html" hidden></iframe>
+</div>
+
+<div class="grp solid" id="auth" hidden><div class="card">
+  <div class="head"><b>🧊 Кубик</b></div>
+  <div class="form">
+    <input id="a-name" placeholder="Имя" maxlength="20" autocomplete="username">
+    <input id="a-pass" type="password" placeholder="Пароль (от 6 символов)" autocomplete="current-password">
+    <div class="b"><button id="a-login" type="button">Войти</button><button id="a-reg" type="button">Зарегистрироваться</button></div>
+  </div>
+  <p class="note" id="a-msg"></p>
+</div></div>
+
+<div class="grp" id="grp" hidden><div class="card">
+  <div class="head"><b>🏆 Таблица лидеров</b><span><button id="grp-out" type="button">Выйти</button> <button id="grp-x" type="button">✕</button></span></div>
+  <div id="grp-me" class="note" style="margin:0 0 8px;font-size:13px"></div>
+  <div id="grp-list"></div>
+  <p class="note" id="grp-note"></p>
+</div></div>
+
+<script>
+/* ====== ВСТАВЬ СВОИ ДАННЫЕ ИЗ SUPABASE (Project Settings → API) ====== */
+const SUPABASE_URL = 'https://dgnuyfivfiywuiuddcku.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_dxHulWDPPhv9sPN96w1SWw_8oZUCCQ7';
+/* ======================================================================= */
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const LV = {'2':'легко','1':'средне','0':'сложно','m2':'🧭 легко','m0':'🧭 сложно'};
+  const ORDER = ['2','1','0','m2','m0'];
+  const ROLE = {owner:'👑 владелец', admin:'⭐ админ'};
+  const fmt = ms => { const s = Math.round(ms/1000); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); };
+  const toast = (t, err) => { const e = document.createElement('div'); e.className='toast'; e.textContent=t; if (err){ e.style.background='#a51226'; e.style.maxWidth='92%'; e.style.fontSize='13px'; e.textContent = t + ' (нажми, чтобы закрыть)'; e.onclick = () => e.remove(); document.body.append(e); setTimeout(()=>e.remove(),20000); return; } document.body.append(e); setTimeout(()=>e.remove(),2600); };
+  const msg = t => { $('a-msg').textContent = t; };
+  const hex = n => Array.from(new TextEncoder().encode(n.trim().toLowerCase())).map(b=>b.toString(16).padStart(2,'0')).join('');
+  const mail = n => hex(n)+'@kubik.app';
+
+  /* --- вкладки-игры --- */
+  function show(g){
+    ['plain','map'].forEach(k => { $('f-'+k).hidden = k !== g; });
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.g === g));
+  }
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.g));
+  show('plain');
+
+  window.__kubikJwt = async () => null;
+  let sb = null, me = null, rows = [], timer = null;
+  if (SUPABASE_URL.indexOf('PASTE') === 0){
+    $('auth').hidden = false; msg('База данных ещё не подключена: вставь URL и ключ в начале файла.');
+    $('a-login').disabled = $('a-reg').disabled = true; return;
+  }
+  if (!window.supabase){   /* библиотека не загрузилась — играем без монет, игра не блокируется */
+    $('auth').hidden = true; $('grp-btn').onclick = () => toast('Нет связи с базой: монеты и лидеры недоступны', true);
+    toast('Нет связи с базой — играем без монет', true); return;
+  }
+  sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  window.__kubikJwt = async () => { const {data} = await sb.auth.getSession(); return data && data.session ? data.session.access_token : null; };
+
+  async function loadMe(){
+    const {data:u} = await sb.auth.getUser();
+    if (!u || !u.user){ me = null; $('auth').hidden = false; return; }
+    const {data} = await sb.from('profiles').select('*').eq('id', u.user.id).single();
+    if (!data){ msg('Профиль не найден'); return; }
+    me = data; $('auth').hidden = true; $('coin').textContent = '🪙 ' + me.coins;
+  }
+  async function go(reg){
+    const name = $('a-name').value.trim(), pw = $('a-pass').value;
+    if (!name || pw.length < 6){ msg('Введи имя и пароль от 6 символов.'); return; }
+    msg('Секунду…');
+    const r = reg ? await sb.auth.signUp({email:mail(name),password:pw,options:{data:{name:name}}})
+                  : await sb.auth.signInWithPassword({email:mail(name),password:pw});
+    if (r.error){ msg(/already|registered/i.test(r.error.message)?'Такое имя уже занято.':(/invalid/i.test(r.error.message)?'Неверное имя или пароль.':r.error.message)); return; }
+    if (reg && !r.data.session){ msg('Включи вход без подтверждения почты (см. инструкцию).'); return; }
+    msg(''); $('a-pass').value=''; await loadMe();
+  }
+  $('a-login').onclick = () => go(false); $('a-reg').onclick = () => go(true);
+  $('a-pass').addEventListener('keydown', e => { if (e.key==='Enter') go(false); });
+
+  /* --- победа: монеты уже начислил сервер, здесь только показываем --- */
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if (e.origin !== location.origin || !d || typeof d.kubikCoins !== 'number' || !me) return;
+    if (e.source !== $('f-plain').contentWindow && e.source !== $('f-map').contentWindow) return;
+    if (d.kubikCoins > 0){ me.coins += d.kubikCoins; $('coin').textContent = '🪙 ' + me.coins; toast('+' + d.kubikCoins + ' 🪙'); }
+  });
+
+  async function call(fn, args, ok){
+    const {error} = await sb.rpc(fn, args);
+    if (error) toast('Ошибка: ' + error.message, true); else { toast(ok); refresh(); }
+  }
+  function render(){
+    const box = $('grp-list'); box.textContent = '';
+    const medal = ['🥇','🥈','🥉'];
+    const canAdm = me.role === 'owner' || me.role === 'admin';
+    rows.forEach((r,i) => {
+      const row = document.createElement('div'); row.className = 'row' + (r.id===me.id?' me':'');
+      const m = document.createElement('span'); m.className='m'; m.textContent = medal[i] || (i+1);
+      const n = document.createElement('span'); n.className='n'; n.textContent = r.name + (r.id===me.id?' (ты)':'');
+      if (ROLE[r.role]){ const t = document.createElement('span'); t.className='tag'; t.textContent = ROLE[r.role]; n.append(t); }
+      const c = document.createElement('span'); c.className='c'; c.textContent = r.coins + ' 🪙';
+      const b = r.best || {};
+      const best = ORDER.filter(k => b[k]).map(k => LV[k]+' '+fmt(b[k])).join(' · ') || '—';
+      const d = document.createElement('span'); d.className='d'; d.textContent = 'кубиков ' + r.solved + ' · ' + best;
+      row.append(m, n, c);
+      const target = r.id !== me.id && r.role !== 'owner' && (me.role === 'owner' || r.role === 'player');
+      if (canAdm && target){
+        const mk = (t, title, f) => { const x = document.createElement('button'); x.type='button'; x.textContent=t; x.title=title; x.onclick=f; row.append(x); };
+        if (me.role === 'owner') mk(r.role==='admin'?'⭐−':'⭐+', r.role==='admin'?'Снять админа':'Сделать админом',
+          () => call('set_role', {target:r.id, new_role:r.role==='admin'?'player':'admin'}, 'Роль изменена'));
+        mk('🔑','Новый пароль', () => { const pw = prompt('Новый пароль для '+r.name+' (от 6 символов):'); if (pw && pw.length>=6) call('reset_password',{target:r.id,pw:pw},'Пароль изменён'); });
+        let armed = false;
+        mk('✕','Удалить игрока', function(){ if (!armed){ armed=true; this.textContent='точно?'; return; } call('remove_player',{target:r.id},'Игрок удалён'); });
+      }
+      row.append(d); box.append(row);
+    });
+    $('grp-me').textContent = me.name + ' · 🪙 ' + me.coins + (ROLE[me.role] ? ' · ' + ROLE[me.role] : '');
+    $('grp-note').textContent = me.role==='owner' ? '⭐ — назначить/снять админа, 🔑 — выдать новый пароль, ✕ — удалить.' : (me.role==='admin' ? '🔑 — выдать игроку новый пароль, ✕ — удалить.' : 'Монеты: легко 10, средне 20, сложно 30, +5 без подсказок.');
+  }
+  async function refresh(){
+    const {data} = await sb.from('profiles').select('*').order('coins',{ascending:false}).order('solved',{ascending:false});
+    if (!data){ $('grp-list').textContent = 'Не получилось загрузить рейтинг.'; return; }
+    rows = data; const my = rows.find(r => r.id === me.id); if (my){ me = my; $('coin').textContent = '🪙 ' + me.coins; }
+    render();
+  }
+  $('grp-btn').onclick = () => { if (!me) return; $('grp').hidden = false; refresh(); clearInterval(timer); timer = setInterval(refresh, 15000); };
+  $('grp-x').onclick = () => { $('grp').hidden = true; clearInterval(timer); };
+  $('grp-out').onclick = async () => { await sb.auth.signOut(); $('grp').hidden = true; clearInterval(timer); loadMe(); };
+  loadMe();
+})();
+</script>
+</body></html>
